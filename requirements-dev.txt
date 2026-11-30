@@ -2,7 +2,7 @@
 #    uv pip compile requirements-dev.in -o requirements-dev.txt --python 3.13
 asttokens==3.0.2
     # via stack-data
-certifi==2026.7.22
+certifi==2026.10.23
     # via
     #   -c requirements.txt
     #   requests
@@ -24,7 +24,7 @@ distlib==0.4.3
     # via virtualenv
 executing==2.2.1
     # via stack-data
-filelock==3.32.7
+filelock==4.2.10
     # via
     #   python-discovery
     #   virtualenv
@@ -72,6 +72,7 @@ packaging==26.3
     # via
     #   mkdocs
     #   pytest
+    #   virtualenv
 parso==0.8.7
     # via jedi
 pathspec==1.1.1
@@ -147,9 +148,9 @@ urllib3==2.8.0
     #   -c requirements.txt
     #   requests
     #   responses
-uv==0.12.17
+uv==0.13.8
     # via -r requirements-dev.in
-virtualenv==21.9.0
+virtualenv==21.15.6
     # via pre-commit
 watchdog==6.0.0
     # via mkdocs
