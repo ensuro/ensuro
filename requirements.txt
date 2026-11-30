@@ -2,7 +2,7 @@
 #    uv pip compile requirements.in -o requirements.txt --python 3.13
 aiohappyeyeballs==2.7.1
     # via aiohttp
-aiohttp==3.14.3
+aiohttp==3.14.5
     # via web3
 aiosignal==1.4.0
     # via aiohttp
@@ -12,7 +12,7 @@ attrs==26.1.0
     # via aiohttp
 bitarray==3.11.0
     # via eth-account
-certifi==2026.7.22
+certifi==2026.10.23
     # via requests
 charset-normalizer==3.5.1
     # via requests
