@@ -24,7 +24,7 @@ distlib==0.4.3
     # via virtualenv
 executing==2.2.1
     # via stack-data
-filelock==4.2.10
+filelock==4.3.0
     # via
     #   python-discovery
     #   virtualenv

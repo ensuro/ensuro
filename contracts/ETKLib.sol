@@ -2,7 +2,9 @@
 
 pragma solidity ^0.8.28;
 
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
+import {SignedMath} from "@openzeppelin/contracts/utils/math/SignedMath.sol";
 
 /**
  * @title ETKLib
@@ -38,36 +40,16 @@ library ETKLib {
   error ScaleTooSmall(uint256 rejectedScale); // Scale too small, can lead to rounding errors
 
   /**
-   * @notice unchecked version of Math.mulDiv that returns the result of a * b / c.
-   *
-   * Assumes a * b < 2**256
-   */
-  function _mulDiv(uint256 a, uint256 b, uint256 c) internal pure returns (uint256) {
-    unchecked {
-      return (a * b) / c;
-    }
-  }
-
-  /**
-   * @notice unchecked version of Math.mulDiv that returns the result of a * b / c. (signed version)
-   *
-   * Assumes a * b < 2**256
+   * @notice Returns the result of a * b / c using full-precision arithmetic (signed version).
+   * @dev Reverts if the result is outside [type(int256).min + 1, type(int256).max].
+   *      type(int256).min is intentionally rejected because it is unreachable for valid
+   *      protocol amounts and has no valid use in this contract.
    */
   function _mulDiv(int256 a, int256 b, int256 c) internal pure returns (int256) {
-    unchecked {
-      return (a * b) / c;
-    }
-  }
-
-  /**
-   * @notice unchecked version of Math.mulDiv that returns the result of a * b / c, rounding up when there is non-zero remainder.
-   *
-   * Assumes a * b < 2**256
-   */
-  function _mulDivCeil(uint256 a, uint256 b, uint256 c) internal pure returns (uint256) {
-    unchecked {
-      return (a * b) / c + SafeCast.toUint(mulmod(a, b, c) > 0);
-    }
+    uint256 result = Math.mulDiv(SignedMath.abs(a), SignedMath.abs(b), SignedMath.abs(c));
+    bool negative = ((a < 0) != (b < 0)) != (c < 0);
+    int256 signedResult = result.toInt256();
+    return negative ? -signedResult : signedResult;
   }
 
   /*** BEGIN Scale functions ***/
@@ -80,7 +62,7 @@ library ETKLib {
    * @return The current amount, that results of `scaledAmount * scale`
    */
   function toCurrent(Scale scale, uint256 scaledAmount) internal pure returns (uint256) {
-    return _mulDiv(scaledAmount, scale.toUint256(), WAD);
+    return Math.mulDiv(scaledAmount, scale.toUint256(), WAD);
   }
 
   /**
@@ -91,7 +73,7 @@ library ETKLib {
    * @return The current amount, that results of `scaledAmount * scale`
    */
   function toCurrentCeil(Scale scale, uint256 scaledAmount) internal pure returns (uint256) {
-    return _mulDivCeil(scaledAmount, scale.toUint256(), WAD);
+    return Math.mulDiv(scaledAmount, scale.toUint256(), WAD, Math.Rounding.Ceil);
   }
 
   /**
@@ -102,7 +84,7 @@ library ETKLib {
    * @return scaledAmount The scaled amount (raw value).
    */
   function toScaled(Scale scale, uint256 currentAmount) internal pure returns (uint256) {
-    return _mulDiv(currentAmount, WAD, scale.toUint256());
+    return Math.mulDiv(currentAmount, WAD, scale.toUint256());
   }
 
   /**
@@ -113,7 +95,7 @@ library ETKLib {
    * @return scaledAmount The scaled amount (raw value), rounded up.
    */
   function toScaledCeil(Scale scale, uint256 currentAmount) internal pure returns (uint256) {
-    return _mulDivCeil(currentAmount, WAD, scale.toUint256());
+    return Math.mulDiv(currentAmount, WAD, scale.toUint256(), Math.Rounding.Ceil);
   }
 
   /**
@@ -124,7 +106,7 @@ library ETKLib {
    * @return newScale The updated scale.
    */
   function grow(Scale scale, uint256 factor) internal pure returns (Scale newScale) {
-    return Scale.wrap(_mulDiv(scale.toUint256(), factor + WAD, WAD).toUint96());
+    return Scale.wrap(Math.mulDiv(scale.toUint256(), factor + WAD, WAD).toUint96());
   }
 
   /**
@@ -178,7 +160,7 @@ library ETKLib {
   function projectScale(ScaledAmount storage scaledAmount, Scr storage scr) internal view returns (Scale ret) {
     uint256 scrEarnings = earnings(scr, scaledAmount.lastUpdate);
     if (scrEarnings == 0) return scaledAmount.scale;
-    ret = scaledAmount.scale.add(_mulDiv(scrEarnings, WAD, uint256(scaledAmount.amount)));
+    ret = scaledAmount.scale.add(Math.mulDiv(scrEarnings, WAD, uint256(scaledAmount.amount)));
   }
 
   function init(ScaledAmount storage scaledAmount) internal {
@@ -314,7 +296,7 @@ library ETKLib {
    * @notice Returns the minimum current value representable by `scaledAmount.amount` under the minimum scale.
    */
   function minValue(ScaledAmount storage scaledAmount) internal view returns (uint256) {
-    return _mulDivCeil(uint256(scaledAmount.amount), MIN_SCALE, WAD);
+    return Math.mulDiv(uint256(scaledAmount.amount), MIN_SCALE, WAD, Math.Rounding.Ceil);
   }
   /*** END ScaledAmount functions ***/
 
@@ -340,8 +322,8 @@ library ETKLib {
       uint256 origScr = uint256(scr.scr);
       uint256 newScr = origScr + scrAmount_;
       // newInterestRate = (oldInterestRate * oldScr + policyInterestRate * scrAmount_) / newScr
-      uint256 newInterestRate = _mulDiv(
-        _mulDiv(uint256(scr.interestRate), origScr, WAD) + _mulDiv(policyInterestRate, scrAmount_, WAD),
+      uint256 newInterestRate = Math.mulDiv(
+        Math.mulDiv(uint256(scr.interestRate), origScr, WAD) + Math.mulDiv(policyInterestRate, scrAmount_, WAD),
         WAD,
         newScr
       );
@@ -370,8 +352,8 @@ library ETKLib {
       uint256 origScr = uint256(scr.scr);
       uint256 newScr = origScr - scrAmount_;
       // newInterestRate = (oldInterestRate * oldScr - scrAmount_ * policyInterestRate) / newScr
-      uint256 newInterestRate = _mulDiv(
-        _mulDiv(uint256(scr.interestRate), origScr, WAD) - _mulDiv(policyInterestRate, scrAmount_, WAD),
+      uint256 newInterestRate = Math.mulDiv(
+        Math.mulDiv(uint256(scr.interestRate), origScr, WAD) - Math.mulDiv(policyInterestRate, scrAmount_, WAD),
         WAD,
         newScr
       );
@@ -385,7 +367,7 @@ library ETKLib {
    */
   function earnings(Scr storage scr, uint32 since) internal view returns (uint256) {
     return
-      _mulDiv(
+      Math.mulDiv(
         uint256(scr.scr),
         (uint256(scr.interestRate) * (block.timestamp - uint256(since))) / SECONDS_PER_YEAR,
         WAD
